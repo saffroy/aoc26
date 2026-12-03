@@ -17,6 +17,7 @@ macro_rules! days {
 
 days! {
     "1"  => day1  ["1" => parse_1, "2" => parse_2],
+    "2"  => day2  ["1" => parse_1, "2" => parse_2],
 }
 
 fn main() {
