@@ -32,7 +32,7 @@ pub fn parse_1(text: &str) -> u64 {
     squares
 }
 
-fn grid_get(grid: &Vec<Vec<bool>>, width: usize, height: usize,
+fn grid_get(grid: &[Vec<bool>], width: usize, height: usize,
             x: usize, y: usize) -> bool {
     if x > width-1 || y > height-1 {
         false
@@ -71,7 +71,7 @@ pub fn parse_2(text: &str) -> u64 {
             }
         }
     }
-    squares + parse_1(&text)
+    squares + parse_1(text)
 }
 
 #[cfg(test)]
