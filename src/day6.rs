@@ -17,13 +17,13 @@ fn parse_text(text: &str) -> Edges {
         .collect()
 }
 
-fn edges_to_neighbours(edges: Edges) -> Neighbours {
+fn edges_to_neighbours(edges: &Edges) -> Neighbours {
     let mut neighbours: Neighbours = HashMap::new();
-    for (head, adj) in &edges {
+    for &(head, ref adj) in edges {
         for &n in adj {
-            neighbours.entry(n).or_default().insert(*head);
+            neighbours.entry(n).or_default().insert(head);
         }
-        neighbours.entry(*head).or_default().extend(adj);
+        neighbours.entry(head).or_default().extend(adj);
     }
     neighbours
 }
@@ -51,11 +51,11 @@ fn diag_opposing_corner(neighbours: &Neighbours,
         let mut next_diag = HashSet::new();
         let mut corner_found = false;
 
-        for v in &diag {
-            for n in neighbours.get(v).unwrap() {
-                if !visited.contains(n) {
-                    next_diag.insert(*n);
-                    corner_found |= corners.contains(n);
+        for &v in &diag {
+            for &n in &neighbours[&v] {
+                if !visited.contains(&n) {
+                    next_diag.insert(n);
+                    corner_found |= corners.contains(&n);
                 }
             }
         }
@@ -79,22 +79,25 @@ pub fn parse_1(text: &str) -> u64 {
     // repeat above with one of these corners
     // intersection of two diags is center
     let edges = parse_text(text);
-    let neighbours = edges_to_neighbours(edges);
+    let neighbours = edges_to_neighbours(&edges);
     println!("vertices: {}", neighbours.len());
 
     let corners = corner_ids(&neighbours);
 
     let first_corner = *corners.iter().next().unwrap();
-    let first_diag = diag_opposing_corner(&neighbours, &corners, first_corner);
+    let first_diag =
+        diag_opposing_corner(&neighbours, &corners, first_corner);
     let second_corner = *first_diag.iter()
         .find(|&n| corners.contains(n))
         .unwrap();
 
-    let second_diag = diag_opposing_corner(&neighbours, &corners, second_corner);
-    let inter = first_diag.intersection(&second_diag).collect::<HashSet<_>>();
+    let second_diag =
+        diag_opposing_corner(&neighbours, &corners, second_corner);
+    let inter = first_diag.intersection(&second_diag)
+        .collect::<Vec<_>>();
     assert!(inter.len() == 1);
 
-    **inter.iter().next().unwrap()
+    *inter[0]
 }
 
 struct Grid {
@@ -130,19 +133,19 @@ fn make_grid(neighbours: &Neighbours) -> Grid {
     // row 0
     grid.assign(first_corner, (0, 0));
 
-    let first_corner_neigh = *neighbours[&first_corner].iter().next().unwrap();
+    let first_corner_neigh =
+        *neighbours[&first_corner].iter().next().unwrap();
     grid.assign(first_corner_neigh, (0, 1));
 
-    let mut last = first_corner_neigh;
     for j in 2..square_side {
-        let next = *neighbours[&last].iter()
-            .find(|n| {
-                !grid.grid_coords.contains_key(*n)
-                    && neighbours[n].len() <= 3
+        let left = grid.grid[&(0, j-1)];
+        let n = *neighbours[&left].iter()
+            .find(|&v| {
+                !grid.grid_coords.contains_key(v)
+                    && neighbours[v].len() <= 3
             })
             .unwrap();
-        grid.assign(next, (0, j));
-        last = next;
+        grid.assign(n, (0, j));
     }
 
     // rows >= 1
@@ -150,7 +153,7 @@ fn make_grid(neighbours: &Neighbours) -> Grid {
         for j in 0..square_side {
             let above = grid.grid[&(i-1, j)];
             let n = *neighbours[&above].iter()
-                .find(|v| !grid.grid_coords.contains_key(*v))
+                .find(|&v| !grid.grid_coords.contains_key(v))
                 .unwrap();
             grid.assign(n, (i, j));
         }
@@ -166,7 +169,7 @@ fn vdiff(a: (i64, i64), b: (i64, i64)) -> (i64, i64) {
 fn solve_2(text: &str, base_coords: Vec<(i64, i64)>, q: u64)
            -> (i64, i64) {
     let edges = parse_text(text);
-    let neighbours = edges_to_neighbours(edges);
+    let neighbours = edges_to_neighbours(&edges);
 
     let square_side = neighbours.len().isqrt();
     assert!(square_side * square_side == neighbours.len());
