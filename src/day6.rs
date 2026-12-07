@@ -222,12 +222,10 @@ fn solve_2(text: &str, base_coords: Vec<(i64, i64)>, q: u64)
     )
 }
 
-pub fn parse_2(text: &str) -> u64 {
-    let (x, y) = solve_2(text,
-                         [(47, 30), (29, 59), (56, 35)].to_vec(),
-                         2026);
-    println!("coords: {x},{y}");
-    0
+pub fn parse_2(text: &str) -> (i64, i64) {
+    solve_2(text,
+            [(47, 30), (29, 59), (56, 35)].to_vec(),
+            2026)
 }
 
 #[cfg(test)]

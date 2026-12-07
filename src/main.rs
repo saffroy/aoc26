@@ -6,9 +6,9 @@ macro_rules! days {
         => {
             $(mod $module;)+
 
-            fn solve(day: &str, part: &str, input: &str) -> u64 {
+            fn solve(day: &str, part: &str, input: &str) -> String {
                 match (day, part) {
-                    $($(($day, $part) => $module::$func(input),)+)+
+                    $($(($day, $part) => format!("{:?}", $module::$func(input)),)+)+
                         _ => panic!("No solution for day {day} part {part}"),
                 }
             }
