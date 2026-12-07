@@ -22,6 +22,7 @@ days! {
     "4"  => day4  ["1" => parse_1, "2" => parse_2],
     "5"  => day5  ["1" => parse_1, "2" => parse_2],
     "6"  => day6  ["1" => parse_1, "2" => parse_2],
+    "7"  => day7  ["1" => parse_1, "2" => parse_2],
 }
 
 fn main() {
