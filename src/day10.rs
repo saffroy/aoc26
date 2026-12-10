@@ -1,13 +1,14 @@
 use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 
-type Coords = (i64, i64);
+type Coords = (i16, i16);
 type Grid = HashMap<Coords, char>;
 
 fn array_to_grid(array: &[Vec<char>]) -> Grid {
     let mut grid: Grid = HashMap::new();
     for (j, row) in array.iter().enumerate() {
         for (i, c) in row.iter().enumerate() {
-            grid.insert((i as i64, j as i64), *c);
+            grid.insert((i as i16, j as i16), *c);
         }
     }
     grid
@@ -25,9 +26,9 @@ fn parse_text(text: &str) -> Vec<Grid> {
         .collect()
 }
 
-fn min_steps(grid: &Grid, i: i64, j: i64) -> i64 {
+fn min_steps(grid: &Grid, start: Coords) -> i64 {
     let mut visited: HashSet<Coords> = HashSet::new();
-    let mut cur = vec![(i, j)];
+    let mut cur = vec![start];
     let mut step = 1;
 
     loop {
@@ -53,19 +54,91 @@ fn min_steps(grid: &Grid, i: i64, j: i64) -> i64 {
 fn solve(grid: &Grid) -> i64 {
     grid.iter()
         .filter(|&((_,_), c)| *c == '@')
-        .map(|(&(i, j), _) | min_steps(grid, i, j))
+        .map(|(&pos, _) | min_steps(grid, pos))
+        .inspect(|x| println!("r {x}"))
         .sum()
 }
 
 pub fn parse_1(text: &str) -> i64 {
     parse_text(text).iter()
         .map(solve)
-        .inspect(|x| println!("{x}"))
+        .inspect(|x| println!("=> {x}"))
         .product()
 }
 
-pub fn parse_2(_text: &str) -> usize {
-    0
+fn solve2(grid: &Grid) -> i64 {
+    // BFS on vector of robot positions, like a model checker
+    // slow (4 mins) and memory hungry (~9GB) on puzzle input,
+    // with 16-bit coords, but works
+    let init: Vec<Coords> = grid.iter()
+        .filter(|&(_, c)| *c == '@')
+        .map(|(&coord, _) | coord)
+        .collect();
+    let robot_count = init.len();
+
+    // save memory by storing only hashes of visited states
+    // probably 200M-400M states
+    // risky, but it worked
+    let mut visited: HashSet<u64> = HashSet::new();
+
+    // reduce heap allocs by reusing buffers,
+    // and storing slices of Coords instead of vecs
+    let mut last: Vec<Coords> = init;
+    let mut next: Vec<Coords> = Vec::new();
+    let mut positions = vec![];
+    let mut step = 1;
+
+    loop {
+        for robots in last.chunks_exact(robot_count) {
+            for offset in [(0, 1), (1, 0), (0, -1), (-1, 0)] {
+                let mut safe_count = 0;
+                positions.clear();
+
+                for &last_pos in robots {
+                    let try_pos = (last_pos.0 + offset.0,
+                                   last_pos.1 + offset.1);
+                    let next_pos = match grid[&try_pos] {
+                        'S'|'.'|'@' => try_pos,
+                        '#' => last_pos,
+                        _ => panic!(),
+                    };
+                    positions.push(next_pos);
+                    if grid[&next_pos] == 'S' {
+                        safe_count += 1;
+                    }
+                }
+
+                if safe_count == robot_count {
+                    return step;
+                }
+
+                let hash = {
+                    let mut hasher = DefaultHasher::new();
+                    positions.hash(&mut hasher);
+                    hasher.finish()
+                };
+                if visited.insert(hash) {
+                    next.extend_from_slice(&positions);
+                }
+            }
+        }
+
+        assert!(!next.is_empty());
+
+        std::mem::swap(&mut last, &mut next);  // reuse both buffers
+        next.clear();
+
+        step += 1;
+        println!("step {step} cur {} vis {}",
+                 last.len(), visited.len());
+    }
+}
+
+pub fn parse_2(text: &str) -> i64 {
+    parse_text(text).iter()
+        .map(solve2)
+        .inspect(|x| println!("=> {x}"))
+        .product()
 }
 
 #[cfg(test)]
@@ -105,6 +178,6 @@ mod tests {
     }
     #[test]
     fn test_parse2() {
-        assert_eq!(parse_2(&INPUT_TEXT_1), 6);
+        assert_eq!(parse_2(&INPUT_TEXT_1), 21 * 16 * 34);
     }
 }
