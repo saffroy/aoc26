@@ -1,6 +1,9 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
+use std::cmp::Ordering;
+use std::collections::BinaryHeap;
+
 type Coords = (i16, i16);
 type Grid = HashMap<Coords, char>;
 
@@ -66,7 +69,7 @@ pub fn parse_1(text: &str) -> i64 {
         .product()
 }
 
-fn solve2(grid: &Grid) -> i64 {
+fn _solve2(grid: &Grid) -> i64 {
     // BFS on vector of robot positions, like a model checker
     // slow (4 mins) and memory hungry (~9GB) on puzzle input,
     // with 16-bit coords, but works
@@ -134,7 +137,95 @@ fn solve2(grid: &Grid) -> i64 {
     }
 }
 
-pub fn parse_2(text: &str) -> i64 {
+fn grid_find_cells(grid: &Grid, key: char) -> Vec<Coords> {
+    let mut cells: Vec<Coords> = grid.iter()
+        .filter(|&(_, c)| *c == key)
+        .map(|(&coord, _) | coord)
+        .collect();
+    cells.sort(); // left-to-right, matches robots with targets
+    cells
+}
+
+#[derive(Clone, Copy)]
+struct Cell {
+    f: i32,
+    g: i32,
+}
+
+#[derive(Debug, Clone, Eq, PartialEq)]
+struct HeapEntry {
+    f: i32,
+    pos: Vec<Coords>,
+}
+
+impl Ord for HeapEntry {
+    fn cmp(&self, other: &Self) -> Ordering {
+        // swapped for min-heap
+        other.f.cmp(&self.f)
+            .then_with(|| self.pos.cmp(&other.pos))
+    }
+}
+
+impl PartialOrd for HeapEntry {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+fn manhattan_dist(a: &[Coords], b: &[Coords]) -> i32 {
+    (0..a.len())
+        .map(|i| ((a[i].0 - b[i].0).abs() + (a[i].1 - b[i].1).abs()) as i32)
+        .max().unwrap()
+}
+
+fn solve2(grid: &Grid) -> i32 {
+    // reddit suggests A*, and indeed it's much faster
+
+    let init = grid_find_cells(grid, '@');
+    let goal = grid_find_cells(grid, 'S');
+    assert!(init.len() == goal.len());
+
+    let mut visited: HashMap<Vec<Coords>, Cell> = HashMap::new();
+    let mut heapq: BinaryHeap<HeapEntry> = BinaryHeap::new();
+
+    visited.insert(init.clone(), Cell{f: 0, g: 0});
+    heapq.push(HeapEntry{f: 0, pos: init});
+
+    let default_cell = Cell{ f: i32::MAX, g: i32::MAX };
+    let mut positions = vec![];
+
+    loop {
+        let e = heapq.pop().unwrap();
+        let cell = visited[&e.pos];
+        for offset in [(0, 1), (1, 0), (0, -1), (-1, 0)] {
+            positions.clear();
+            for &last_pos in e.pos.iter() {
+                let try_pos = (last_pos.0 + offset.0,
+                               last_pos.1 + offset.1);
+                let next_pos = match grid[&try_pos] {
+                    'S'|'.'|'@' => try_pos,
+                    '#' => last_pos,
+                    _ => panic!(),
+                };
+                positions.push(next_pos);
+            }
+            let g = cell.g + 1;
+            if positions == goal {
+                return g
+            }
+            let h = manhattan_dist(&positions, &goal);
+            let f = g + h;
+            let next = visited.entry(positions.clone()).or_insert(default_cell);
+            if f < next.f {
+                next.f = f;
+                next.g = g;
+                heapq.push(HeapEntry{f, pos: positions.clone()});
+            }
+        }
+    }
+}
+
+pub fn parse_2(text: &str) -> i32 {
     parse_text(text).iter()
         .map(solve2)
         .inspect(|x| println!("=> {x}"))
